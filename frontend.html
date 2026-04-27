@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Medicine Reminder System</title>
+
+<style>
+body{margin:0;font-family:Arial;text-align:center;}
+
+#loginPage{
+height:100vh;display:flex;justify-content:center;align-items:center;
+background:linear-gradient(rgba(0,0,0,0.6),rgba(0,0,0,0.6)),
+url("https://images.unsplash.com/photo-1587854692152-cbe660dbde88");
+background-size:cover;background-position:center;
+}
+
+.login-box{
+background:rgba(255,255,255,0.9);padding:25px;border-radius:15px;
+width:350px;box-shadow:0 0 20px rgba(0,0,0,0.5);
+}
+
+#appPage,#detailsPage{
+background:#eef2f7;min-height:100vh;padding:20px;
+}
+
+.container{
+width:700px;margin:auto;background:white;padding:20px;border-radius:12px;
+}
+
+input{
+width:90%;padding:10px;margin:6px;border-radius:5px;border:1px solid #ccc;
+}
+
+button{
+padding:10px 15px;background:#ff6f61;color:white;border:none;
+cursor:pointer;margin:5px;border-radius:6px;
+}
+button:hover{background:#e65b50;}
+
+table{width:100%;margin-top:20px;border-collapse:collapse;}
+th{background:#4CAF50;color:white;}
+th,td{border:1px solid #ccc;padding:8px;}
+
+.card{
+margin:15px;padding:15px;border-radius:12px;background:#ffe0cc;
+}
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage">
+<div class="login-box">
+<h2>Login</h2>
+
+<input type="text" id="name" placeholder="Name"><br>
+<input type="email" id="email" placeholder="Email"><br>
+<input type="tel" id="mobile1" placeholder="Mobile Number 1" maxlength="10"><br>
+<input type="tel" id="mobile2" placeholder="Mobile Number 2 (optional)" maxlength="10"><br>
+
+<button onclick="login()">Login</button>
+</div>
+</div>
+
+<!-- APP -->
+<div id="appPage" class="hidden">
+<div class="container">
+
+<h2>Medicine Reminder System</h2>
+
+<input type="text" id="medName" placeholder="Medicine Name">
+<input type="number" id="dosage" placeholder="Dosage (mg)">
+<input type="time" id="time"><br>
+
+<label>From Date</label><br>
+<input type="date" id="start" onchange="setMinEndDate()"><br>
+
+<label>To Date</label><br>
+<input type="date" id="end" disabled><br><br>
+
+<button onclick="addMedicine()">Add Medicine</button>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Dosage</th>
+<th>Time</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="medicineTable"></tbody>
+</table>
+
+<br>
+<button onclick="showDetailsPage()">View Details</button>
+
+</div>
+</div>
+
+<!-- DETAILS -->
+<div id="detailsPage" class="hidden">
+<div class="container">
+<h2>Medicine Details</h2>
+<div id="detailsContainer"></div>
+<button onclick="goBack()">Back</button>
+</div>
+</div>
+
+<script>
+
+/* LOGIN */
+function login(){
+let name=document.getElementById("name").value;
+let email=document.getElementById("email").value;
+let m1=document.getElementById("mobile1").value;
+
+if(name=="" || email=="" || m1==""){
+alert("Fill required fields");
+return;
+}
+
+document.getElementById("loginPage").style.display="none";
+document.getElementById("appPage").style.display="block";
+
+loadMedicines();
+
+// 🔔 Notification permission
+if(Notification.permission==="default"){
+Notification.requestPermission();
+}
+
+// 🔔 Start checking reminders
+setInterval(checkReminders,60000);
+checkReminders();
+}
+
+/* DATE CONTROL */
+function setMinEndDate(){
+let start=document.getElementById("start").value;
+let end=document.getElementById("end");
+
+if(start!=""){
+end.disabled=false;
+end.min=start;
+end.value="";
+}
+}
+
+/* ADD MEDICINE */
+function addMedicine(){
+
+let name=document.getElementById("medName").value;
+let dosage=document.getElementById("dosage").value;
+let time=document.getElementById("time").value;
+let start=document.getElementById("start").value;
+let end=document.getElementById("end").value;
+
+let mobile1=document.getElementById("mobile1").value;
+let mobile2=document.getElementById("mobile2").value;
+
+if(name==""||dosage==""||time==""||start==""||end==""){
+alert("Fill all fields");
+return;
+}
+
+if(mobile1.length!==10){
+alert("Enter valid Mobile Number 1");
+return;
+}
+
+if(mobile2!=="" && mobile2.length!==10){
+alert("Enter valid Mobile Number 2");
+return;
+}
+
+if(end < start){
+alert("Invalid date");
+return;
+}
+
+fetch("http://localhost:5000/api/medicines",{
+method:"POST",
+headers:{ "Content-Type":"application/json" },
+body:JSON.stringify({
+userId:"123",
+name,
+dosage,
+time,
+startDate:start,
+endDate:end,
+image:"",
+mobile1,
+mobile2
+})
+})
+.then(()=>{
+alert("Medicine Added");
+loadMedicines();
+clearForm();
+});
+}
+
+/* LOAD TABLE */
+function loadMedicines(){
+fetch("http://localhost:5000/api/medicines/123")
+.then(res=>res.json())
+.then(data=>{
+let html="";
+data.forEach(m=>{
+html+=`
+<tr>
+<td>${m._id}</td>
+<td>${m.name}</td>
+<td>${m.dosage} mg</td>
+<td>${m.time}</td>
+<td><button onclick="deleteMedicine('${m._id}')">Delete</button></td>
+</tr>`;
+});
+document.getElementById("medicineTable").innerHTML=html;
+});
+}
+
+/* DELETE */
+function deleteMedicine(id){
+fetch(`http://localhost:5000/api/medicines/${id}`,{
+method:"DELETE"
+})
+.then(()=>loadMedicines());
+}
+
+/* DETAILS PAGE */
+function showDetailsPage(){
+document.getElementById("appPage").style.display="none";
+document.getElementById("detailsPage").style.display="block";
+
+fetch("http://localhost:5000/api/medicines/123")
+.then(res=>res.json())
+.then(data=>{
+let html="";
+data.forEach(m=>{
+html+=`
+<div class="card">
+<h3>${m.name}</h3>
+<p><b>Dosage:</b> ${m.dosage} mg</p>
+<p><b>Time:</b> ${m.time}</p>
+<p><b>From:</b> ${m.startDate}</p>
+<p><b>To:</b> ${m.endDate}</p>
+</div>`;
+});
+document.getElementById("detailsContainer").innerHTML=html;
+});
+}
+
+/* BACK */
+function goBack(){
+document.getElementById("detailsPage").style.display="none";
+document.getElementById("appPage").style.display="block";
+}
+
+/* CLEAR */
+function clearForm(){
+document.getElementById("medName").value="";
+document.getElementById("dosage").value="";
+document.getElementById("time").value="";
+document.getElementById("start").value="";
+document.getElementById("end").value="";
+document.getElementById("end").disabled=true;
+}
+
+/* 🔔 REMINDER SYSTEM */
+let notified={};
+
+function checkReminders(){
+fetch("http://localhost:5000/api/medicines/reminders/123")
+.then(res=>res.json())
+.then(data=>{
+data.forEach(m=>{
+if(!notified[m._id]){
+if(Notification.permission==="granted"){
+new Notification(`💊 Take ${m.name} (${m.dosage}mg)`,{
+body:`Time: ${m.time}`
+});
+}
+notified[m._id]=true;
+}
+});
+});
+}
+
+</script>
+
+</body>
+</html>
